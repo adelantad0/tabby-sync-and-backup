@@ -42,6 +42,58 @@ export class SyncMergerService {
     }
 
     /**
+     * Safely write a third-party plugin's settings into Tabby's `config.store`.
+     * Handles `ConfigProxy` structural keys that expose only a getter (`get: () => proxy`)
+     * by recursively assigning nested properties instead of reassigning the getter-only root.
+     */
+    applyPluginSettingToConfigStore(pluginKey: string, data: any): void {
+        const cloned = JSON.parse(JSON.stringify(data))
+        this.assignConfigProperty(this.config.store, pluginKey, cloned)
+    }
+
+    private assignConfigProperty(target: any, key: string, value: any): void {
+        if (!target || typeof target !== 'object') return
+
+        const descriptor = Object.getOwnPropertyDescriptor(target, key)
+        const isGetterOnly = !!(descriptor && descriptor.get && !descriptor.set)
+
+        if (isGetterOnly) {
+            const existing = target[key]
+            if (
+                existing &&
+                typeof existing === 'object' &&
+                !Array.isArray(existing) &&
+                value &&
+                typeof value === 'object' &&
+                !Array.isArray(value)
+            ) {
+                for (const existingKey of Object.keys(existing)) {
+                    if (!(existingKey in value)) {
+                        const subDesc = Object.getOwnPropertyDescriptor(existing, existingKey)
+                        if (!subDesc || subDesc.set) {
+                            existing[existingKey] = undefined
+                        } else if (subDesc.configurable) {
+                            delete existing[existingKey]
+                        }
+                    }
+                }
+                for (const [subKey, subVal] of Object.entries(value)) {
+                    this.assignConfigProperty(existing, subKey, subVal)
+                }
+                return
+            }
+
+            const rawStore = (this.config as any)._store
+            if (rawStore && typeof rawStore === 'object') {
+                rawStore[key] = value
+            }
+            return
+        }
+
+        target[key] = value
+    }
+
+    /**
      * Build the local device's current SyncDeviceState from Tabby config.store
      */
     buildLocalDeviceState(previousState?: SyncDeviceState | null): SyncDeviceState {
@@ -668,7 +720,7 @@ export class SyncMergerService {
                         console.log(
                             `[tabby-sync-and-backup] Adopting plugin settings for "${pluginKey}" from peer "${peerState.deviceName || peerState.deviceId}" (rev ${remoteEntry.rev})`
                         )
-                        this.config.store[pluginKey] = JSON.parse(JSON.stringify(remoteEntry.data))
+                        this.applyPluginSettingToConfigStore(pluginKey, remoteEntry.data)
                         mergedState.pluginSettings[pluginKey] = { ...remoteEntry }
                         result.pluginSettingsUpdated++
                     } else {
@@ -683,7 +735,7 @@ export class SyncMergerService {
                             console.log(
                                 `[tabby-sync-and-backup] Remote plugin settings "${pluginKey}" from "${peerState.deviceName || peerState.deviceId}" are newer (rev ${remoteRev} > ${localRev}). Updating local.`
                             )
-                            this.config.store[pluginKey] = JSON.parse(JSON.stringify(remoteEntry.data))
+                            this.applyPluginSettingToConfigStore(pluginKey, remoteEntry.data)
                             mergedState.pluginSettings[pluginKey] = { ...remoteEntry }
                             result.pluginSettingsUpdated++
                         } else if (localRev > remoteRev && localBase >= remoteRev) {

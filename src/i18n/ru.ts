@@ -93,6 +93,8 @@ export const ru = {
             SYNC_PLUGINS: 'Настройки сторонних плагинов',
             SYNC_PLUGINS_HINT: 'Настройки других установленных плагинов (без ядра Tabby и Sync & Backup)',
             PLUGINS_LIST_TITLE: 'Обнаруженные секции плагинов:',
+            PLUGINS_SELECT_ALL: 'Выбрать все',
+            PLUGINS_DESELECT_ALL: 'Снять все',
             NO_PLUGINS_FOUND: 'В config.yaml пока не найдено настроек сторонних плагинов.',
             SYNC_VAULT: 'Зашифрованные хранилища (Vault) и пароли',
             SYNC_VAULT_HINT: 'Сохранённые пароли, приватные ключи и секретные токены',
@@ -228,6 +230,7 @@ export const ru = {
             PLUGIN_KEPT_LOCAL: 'Для плагина «{plugin}» оставлены локальные настройки.',
             PLUGIN_ADOPTED_REMOTE: 'Настройки плагина «{plugin}» обновлены с устройства {device}.',
             PLUGIN_EXCLUDED_NOTICE: 'Плагин «{plugin}» исключён из синхронизации.',
+            PLUGIN_SKIPPED_NOTICE: 'Разрешение конфликта для «{plugin}» пропущено. Локальные настройки пока не изменены.',
             PLUGIN_CONFLICT_BACKGROUND: 'Обнаружен конфликт настроек плагинов ({plugins}). Запустите ручную синхронизацию для выбора версии.',
             PLUGIN_RESTART_HINT: 'Для применения настроек некоторых плагинов может потребоваться перезапуск Tabby.',
         },
@@ -243,6 +246,7 @@ export const ru = {
             PLUGIN_KEEP_LOCAL: 'Оставить локальные ({device})',
             PLUGIN_ADOPT_REMOTE: 'Взять с {device}',
             PLUGIN_EXCLUDE: 'Исключить «{plugin}» из синка',
+            PLUGIN_SKIP: 'Пропустить (позже)',
         },
 
         TOOLBAR: {

@@ -93,6 +93,8 @@ export const en = {
             SYNC_PLUGINS: 'Third-Party Plugin Settings',
             SYNC_PLUGINS_HINT: 'Settings of other installed plugins (excludes Tabby core & Sync & Backup)',
             PLUGINS_LIST_TITLE: 'Detected plugin settings sections:',
+            PLUGINS_SELECT_ALL: 'Select all',
+            PLUGINS_DESELECT_ALL: 'Deselect all',
             NO_PLUGINS_FOUND: 'No third-party plugin settings found in config.yaml yet.',
             SYNC_VAULT: 'Encrypted Vaults & Credentials',
             SYNC_VAULT_HINT: 'Saved passwords, private keys and secret tokens',
@@ -228,6 +230,7 @@ export const en = {
             PLUGIN_KEPT_LOCAL: 'Kept local settings for plugin "{plugin}".',
             PLUGIN_ADOPTED_REMOTE: 'Updated settings for plugin "{plugin}" from {device}.',
             PLUGIN_EXCLUDED_NOTICE: 'Plugin "{plugin}" excluded from synchronization.',
+            PLUGIN_SKIPPED_NOTICE: 'Skipped conflict resolution for plugin "{plugin}". Local settings kept unchanged for now.',
             PLUGIN_CONFLICT_BACKGROUND: 'Conflict detected for plugin settings ({plugins}). Run manual sync to choose which version to keep.',
             PLUGIN_RESTART_HINT: 'Some updated plugin settings may require restarting Tabby to take effect.',
         },
@@ -243,6 +246,7 @@ export const en = {
             PLUGIN_KEEP_LOCAL: 'Keep local ({device})',
             PLUGIN_ADOPT_REMOTE: 'Adopt remote ({device})',
             PLUGIN_EXCLUDE: 'Exclude "{plugin}" from sync',
+            PLUGIN_SKIP: 'Skip for now',
         },
 
         TOOLBAR: {

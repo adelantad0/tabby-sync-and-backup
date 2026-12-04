@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-05
+
+### Added
+- Added **Select all** and **Deselect all** buttons for third-party plugin settings sections in Settings -> Sync & Backup.
+
+### Fixed
+- **ConfigProxy Getter-Only Assignment Error (`Cannot set property <plugin> of [object Object] which has only a getter`)**:
+  - Added recursive `applyPluginSettingToConfigStore()` in `SyncMergerService` to safely update structural `ConfigProxy` properties in `config.store` without reassigning getter-only plugin roots (such as `qc` / Quick Commands).
+- **Non-Destructive Conflict Dialog Cancel**:
+  - Changed the third option (`cancelId: 2`) in the plugin settings conflict dialog to **Skip for now** instead of excluding the plugin from synchronization, preventing accidental exclusion when closing or cancelling the dialog.
+
 ## [0.7.0] - 2026-12-04
 
 ### Added

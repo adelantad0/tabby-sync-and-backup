@@ -344,7 +344,7 @@ export class SyncEngineService {
                             buttons: [
                                 this.translate.instant('SYNC_BACKUP.CONFLICT.PLUGIN_KEEP_LOCAL', { device: conflict.localDeviceName }),
                                 this.translate.instant('SYNC_BACKUP.CONFLICT.PLUGIN_ADOPT_REMOTE', { device: conflict.remoteDeviceName }),
-                                this.translate.instant('SYNC_BACKUP.CONFLICT.PLUGIN_EXCLUDE', { plugin: conflict.pluginKey }),
+                                this.translate.instant('SYNC_BACKUP.CONFLICT.PLUGIN_SKIP'),
                             ],
                             defaultId: 0,
                             cancelId: 2,
@@ -371,7 +371,7 @@ export class SyncEngineService {
                             console.log(
                                 `[tabby-sync-and-backup] User chose to ADOPT REMOTE settings for plugin "${conflict.pluginKey}" from "${conflict.remoteDeviceName}".`
                             )
-                            this.config.store[conflict.pluginKey] = JSON.parse(JSON.stringify(conflict.remoteEntry.data))
+                            this.syncMerger.applyPluginSettingToConfigStore(conflict.pluginKey, conflict.remoteEntry.data)
                             if (!mergedState.pluginSettings) mergedState.pluginSettings = {}
                             const localRev = mergedState.pluginSettings[conflict.pluginKey]?.rev || 1
                             const remoteRev = conflict.remoteEntry.rev || 1
@@ -391,19 +391,9 @@ export class SyncEngineService {
                                 })
                             )
                         } else {
-                            console.log(`[tabby-sync-and-backup] User chose to EXCLUDE plugin "${conflict.pluginKey}" from sync.`)
-                            if (!this.config.store.syncAndBackup) {
-                                this.config.store.syncAndBackup = {}
-                            }
-                            const excluded = new Set<string>(this.config.store.syncAndBackup.excludedPluginKeys || [])
-                            excluded.add(conflict.pluginKey)
-                            this.config.store.syncAndBackup.excludedPluginKeys = Array.from(excluded)
-                            if (mergedState.pluginSettings) {
-                                delete mergedState.pluginSettings[conflict.pluginKey]
-                            }
-                            await this.config.save()
+                            console.log(`[tabby-sync-and-backup] User skipped conflict resolution for plugin "${conflict.pluginKey}".`)
                             this.notifications.notice(
-                                this.translate.instant('SYNC_BACKUP.NOTIFICATIONS.PLUGIN_EXCLUDED_NOTICE', {
+                                this.translate.instant('SYNC_BACKUP.NOTIFICATIONS.PLUGIN_SKIPPED_NOTICE', {
                                     plugin: conflict.pluginKey,
                                 })
                             )

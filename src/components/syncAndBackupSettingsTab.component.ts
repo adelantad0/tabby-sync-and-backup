@@ -439,8 +439,26 @@ interface UpdateInfo {
                     </div>
 
                     <div *ngIf="formData.syncPluginSettings" class="ms-4 mb-3 p-2 border rounded bg-dark bg-opacity-25">
-                        <div class="small fw-semibold mb-2">
-                            {{ t('SYNC_BACKUP.SYNC.PLUGINS_LIST_TITLE') }}
+                        <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                            <div class="small fw-semibold">
+                                {{ t('SYNC_BACKUP.SYNC.PLUGINS_LIST_TITLE') }}
+                            </div>
+                            <div class="d-flex gap-2" *ngIf="discoveredPluginKeys.length > 0">
+                                <button
+                                    type="button"
+                                    class="btn btn-sm btn-outline-secondary py-0 px-2"
+                                    (click)="selectAllPluginKeys()"
+                                >
+                                    {{ t('SYNC_BACKUP.SYNC.PLUGINS_SELECT_ALL') }}
+                                </button>
+                                <button
+                                    type="button"
+                                    class="btn btn-sm btn-outline-secondary py-0 px-2"
+                                    (click)="deselectAllPluginKeys()"
+                                >
+                                    {{ t('SYNC_BACKUP.SYNC.PLUGINS_DESELECT_ALL') }}
+                                </button>
+                            </div>
                         </div>
                         <div *ngIf="discoveredPluginKeys.length === 0" class="text-muted small">
                             {{ t('SYNC_BACKUP.SYNC.NO_PLUGINS_FOUND') }}
@@ -1736,6 +1754,14 @@ export class SyncAndBackupSettingsTabComponent implements OnInit {
             excluded.add(key)
         }
         this.onFieldChange('excludedPluginKeys', Array.from(excluded))
+    }
+
+    selectAllPluginKeys(): void {
+        this.onFieldChange('excludedPluginKeys', [])
+    }
+
+    deselectAllPluginKeys(): void {
+        this.onFieldChange('excludedPluginKeys', [...this.discoveredPluginKeys])
     }
 
     onProviderChange(provider: string): void {

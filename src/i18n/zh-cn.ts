@@ -93,6 +93,8 @@ export const zhCN = {
             SYNC_PLUGINS: '第三方插件设置',
             SYNC_PLUGINS_HINT: '同步其他已安装插件的设置（不含 Tabby 核心与 Sync & Backup）',
             PLUGINS_LIST_TITLE: '检测到的插件配置项：',
+            PLUGINS_SELECT_ALL: '全选',
+            PLUGINS_DESELECT_ALL: '全不选',
             NO_PLUGINS_FOUND: '当前 config.yaml 中未检测到第三方插件设置。',
             SYNC_VAULT: '加密密码库与凭证 (Vault)',
             SYNC_VAULT_HINT: '已保存的密码、私钥及敏感令牌',
@@ -228,6 +230,7 @@ export const zhCN = {
             PLUGIN_KEPT_LOCAL: '已保留插件 “{plugin}” 的本地设置。',
             PLUGIN_ADOPTED_REMOTE: '已从设备 {device} 更新插件 “{plugin}” 的设置。',
             PLUGIN_EXCLUDED_NOTICE: '已将插件 “{plugin}” 排除在同步之外。',
+            PLUGIN_SKIPPED_NOTICE: '已跳过插件 “{plugin}” 的冲突解决，暂保留本地设置。',
             PLUGIN_CONFLICT_BACKGROUND: '检测到插件设置冲突 ({plugins})。请运行手动同步以选择保留版本。',
             PLUGIN_RESTART_HINT: '部分已更新的插件设置可能需要重启 Tabby 后才能生效。',
         },
@@ -243,6 +246,7 @@ export const zhCN = {
             PLUGIN_KEEP_LOCAL: '保留本地 ({device})',
             PLUGIN_ADOPT_REMOTE: '采用远程 ({device})',
             PLUGIN_EXCLUDE: '将 “{plugin}” 排除出同步',
+            PLUGIN_SKIP: '暂不处理',
         },
 
         TOOLBAR: {
