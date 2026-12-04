@@ -76,6 +76,7 @@ export const CORE_TABBY_CONFIG_KEYS = new Set<string>([
 export interface SyncPluginSettingEntry {
     rev: number
     baseRev: number
+    baseHash?: string
     contentHash: string
     updatedAt: string
     data: any

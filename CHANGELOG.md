@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-05
+
+### Fixed
+- **Prevent First-Sync Overwrites for Third-Party Plugin Settings**:
+  - Added `baseHash` lineage tracking to `SyncPluginSettingEntry` so fast-forward updates only apply when `remoteEntry.baseHash` matches the local content hash.
+  - Independent first-sync histories or concurrent edits now always trigger interactive conflict resolution instead of silently overwriting local plugin settings.
+  - Updated `Keep local` conflict resolution in `SyncEngineService` to record `baseRev` and `baseHash` of the remote entry so peer devices converge cleanly on the next sync.
+
 ## [0.7.1] - 2026-12-05
 
 ### Added

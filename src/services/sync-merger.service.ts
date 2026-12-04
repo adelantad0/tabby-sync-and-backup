@@ -337,6 +337,7 @@ export class SyncMergerService {
                     pluginSettingsState[pluginKey] = {
                         rev: 1,
                         baseRev: 0,
+                        baseHash: '',
                         contentHash,
                         updatedAt: new Date().toISOString(),
                         data: clonedData,
@@ -345,6 +346,7 @@ export class SyncMergerService {
                     pluginSettingsState[pluginKey] = {
                         rev: prev.rev || 1,
                         baseRev: prev.baseRev || 0,
+                        baseHash: prev.baseHash || '',
                         contentHash,
                         updatedAt: prev.updatedAt || new Date().toISOString(),
                         data: clonedData,
@@ -353,6 +355,7 @@ export class SyncMergerService {
                     pluginSettingsState[pluginKey] = {
                         rev: (prev.rev || 1) + 1,
                         baseRev: prev.rev || 1,
+                        baseHash: prev.contentHash || '',
                         contentHash,
                         updatedAt: new Date().toISOString(),
                         data: clonedData,
@@ -724,13 +727,27 @@ export class SyncMergerService {
                         mergedState.pluginSettings[pluginKey] = { ...remoteEntry }
                         result.pluginSettingsUpdated++
                     } else {
-                        // Both have settings for this plugin, compare Lamport revisions
+                        // Both have settings for this plugin, compare Lamport revisions & baseHash lineage
                         const localRev = localEntry?.rev || 1
                         const remoteRev = remoteEntry.rev || 1
                         const localBase = localEntry?.baseRev || 0
                         const remoteBase = remoteEntry.baseRev || 0
 
-                        if (remoteRev > localRev && remoteBase >= localRev) {
+                        // A fast-forward is only safe if the remote change actually descends from our local hash
+                        // (or if this device has already established a shared lineage and baseHash matches).
+                        const remoteDescendsFromLocal =
+                            remoteRev > localRev &&
+                            remoteBase >= localRev &&
+                            !!remoteEntry.baseHash &&
+                            remoteEntry.baseHash === localHash
+
+                        const localDescendsFromRemote =
+                            localRev > remoteRev &&
+                            localBase >= remoteRev &&
+                            !!localEntry?.baseHash &&
+                            localEntry.baseHash === remoteEntry.contentHash
+
+                        if (remoteDescendsFromLocal) {
                             // Fast-forward: remote is strictly newer ancestor
                             console.log(
                                 `[tabby-sync-and-backup] Remote plugin settings "${pluginKey}" from "${peerState.deviceName || peerState.deviceId}" are newer (rev ${remoteRev} > ${localRev}). Updating local.`
@@ -738,10 +755,10 @@ export class SyncMergerService {
                             this.applyPluginSettingToConfigStore(pluginKey, remoteEntry.data)
                             mergedState.pluginSettings[pluginKey] = { ...remoteEntry }
                             result.pluginSettingsUpdated++
-                        } else if (localRev > remoteRev && localBase >= remoteRev) {
+                        } else if (localDescendsFromRemote) {
                             // Local is strictly newer ancestor, keep local
                         } else {
-                            // Concurrent conflict (parallel offline edits)
+                            // Concurrent conflict or independent first-sync histories: ask user instead of overwriting!
                             console.warn(
                                 `[tabby-sync-and-backup] Plugin settings conflict detected for "${pluginKey}" with peer "${peerState.deviceName || peerState.deviceId}". Local rev ${localRev}, Remote rev ${remoteRev}.`
                             )

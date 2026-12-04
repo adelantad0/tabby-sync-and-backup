@@ -359,7 +359,8 @@ export class SyncEngineService {
                             const newRev = Math.max(localRev, remoteRev) + 1
                             if (localEntry) {
                                 localEntry.rev = newRev
-                                localEntry.baseRev = localRev
+                                localEntry.baseRev = remoteRev
+                                localEntry.baseHash = conflict.remoteEntry.contentHash
                                 localEntry.updatedAt = new Date().toISOString()
                             }
                             this.notifications.notice(
