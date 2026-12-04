@@ -90,6 +90,10 @@ export const en = {
             SYNC_PROFILES_HINT: 'SSH, Telnet, Serial and local terminal profiles',
             SYNC_COLOR_SCHEMES: 'Color Schemes & Themes',
             SYNC_COLOR_SCHEMES_HINT: 'Custom terminal color schemes',
+            SYNC_PLUGINS: 'Third-Party Plugin Settings',
+            SYNC_PLUGINS_HINT: 'Settings of other installed plugins (excludes Tabby core & Sync & Backup)',
+            PLUGINS_LIST_TITLE: 'Detected plugin settings sections:',
+            NO_PLUGINS_FOUND: 'No third-party plugin settings found in config.yaml yet.',
             SYNC_VAULT: 'Encrypted Vaults & Credentials',
             SYNC_VAULT_HINT: 'Saved passwords, private keys and secret tokens',
             VAULT_CONFIRM_TITLE: 'Vault Synchronization',
@@ -221,6 +225,11 @@ export const en = {
             VAULT_ADOPTED_REMOTE: 'Vault updated from device {device}.',
             VAULT_SYNC_DISABLED_NOTICE: 'Vault sync disabled. Inspect your secrets in Settings -> Vault before re-enabling.',
             VAULT_CONFLICT_BACKGROUND: 'Vault conflict detected with {device}. Perform manual sync to resolve.',
+            PLUGIN_KEPT_LOCAL: 'Kept local settings for plugin "{plugin}".',
+            PLUGIN_ADOPTED_REMOTE: 'Updated settings for plugin "{plugin}" from {device}.',
+            PLUGIN_EXCLUDED_NOTICE: 'Plugin "{plugin}" excluded from synchronization.',
+            PLUGIN_CONFLICT_BACKGROUND: 'Conflict detected for plugin settings ({plugins}). Run manual sync to choose which version to keep.',
+            PLUGIN_RESTART_HINT: 'Some updated plugin settings may require restarting Tabby to take effect.',
         },
 
         CONFLICT: {
@@ -229,6 +238,11 @@ export const en = {
             VAULT_KEEP_LOCAL: 'Keep local Vault ({device})',
             VAULT_ADOPT_REMOTE: 'Adopt remote Vault ({device})',
             VAULT_ABORT_AND_DISABLE: 'Cancel (Disable Vault sync)',
+            PLUGIN_TITLE: 'Plugin Settings Conflict: {plugin}',
+            PLUGIN_DETAIL: 'Different settings for plugin "{plugin}" were modified offline on this computer ({localDevice}) and remote device ({remoteDevice}).\n\nChoose an action:',
+            PLUGIN_KEEP_LOCAL: 'Keep local ({device})',
+            PLUGIN_ADOPT_REMOTE: 'Adopt remote ({device})',
+            PLUGIN_EXCLUDE: 'Exclude "{plugin}" from sync',
         },
 
         TOOLBAR: {

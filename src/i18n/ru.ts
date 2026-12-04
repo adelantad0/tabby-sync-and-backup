@@ -90,6 +90,10 @@ export const ru = {
             SYNC_PROFILES_HINT: 'SSH, Telnet, Serial и локальные терминальные профили',
             SYNC_COLOR_SCHEMES: 'Цветовые схемы и темы',
             SYNC_COLOR_SCHEMES_HINT: 'Пользовательские цветовые схемы терминала',
+            SYNC_PLUGINS: 'Настройки сторонних плагинов',
+            SYNC_PLUGINS_HINT: 'Настройки других установленных плагинов (без ядра Tabby и Sync & Backup)',
+            PLUGINS_LIST_TITLE: 'Обнаруженные секции плагинов:',
+            NO_PLUGINS_FOUND: 'В config.yaml пока не найдено настроек сторонних плагинов.',
             SYNC_VAULT: 'Зашифрованные хранилища (Vault) и пароли',
             SYNC_VAULT_HINT: 'Сохранённые пароли, приватные ключи и секретные токены',
             VAULT_CONFIRM_TITLE: 'Синхронизация Vault',
@@ -221,6 +225,11 @@ export const ru = {
             VAULT_ADOPTED_REMOTE: 'Хранилище Vault обновлено с устройства {device}.',
             VAULT_SYNC_DISABLED_NOTICE: 'Синхронизация Vault отключена. Проверьте записи в разделе Настройки -> Vault перед повторным включением.',
             VAULT_CONFLICT_BACKGROUND: 'Обнаружен конфликт Vault с устройством {device}. Выполните ручную синхронизацию для выбора версии.',
+            PLUGIN_KEPT_LOCAL: 'Для плагина «{plugin}» оставлены локальные настройки.',
+            PLUGIN_ADOPTED_REMOTE: 'Настройки плагина «{plugin}» обновлены с устройства {device}.',
+            PLUGIN_EXCLUDED_NOTICE: 'Плагин «{plugin}» исключён из синхронизации.',
+            PLUGIN_CONFLICT_BACKGROUND: 'Обнаружен конфликт настроек плагинов ({plugins}). Запустите ручную синхронизацию для выбора версии.',
+            PLUGIN_RESTART_HINT: 'Для применения настроек некоторых плагинов может потребоваться перезапуск Tabby.',
         },
 
         CONFLICT: {
@@ -229,6 +238,11 @@ export const ru = {
             VAULT_KEEP_LOCAL: 'Оставить локальный Vault ({device})',
             VAULT_ADOPT_REMOTE: 'Принять удалённый Vault ({device})',
             VAULT_ABORT_AND_DISABLE: 'Отмена (Отключить синхронизацию Vault)',
+            PLUGIN_TITLE: 'Конфликт настроек плагина: {plugin}',
+            PLUGIN_DETAIL: 'Настройки плагина «{plugin}» были независимо изменены на этом компьютере ({localDevice}) и на удалённом устройстве ({remoteDevice}).\n\nВыберите действие:',
+            PLUGIN_KEEP_LOCAL: 'Оставить локальные ({device})',
+            PLUGIN_ADOPT_REMOTE: 'Взять с {device}',
+            PLUGIN_EXCLUDE: 'Исключить «{plugin}» из синка',
         },
 
         TOOLBAR: {

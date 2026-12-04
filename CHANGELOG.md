@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-04
+
+### Added
+- **Third-Party Plugin Settings Synchronization**:
+  - Added per-plugin synchronization for third-party plugin settings in `config.store` (automatically excluding Tabby core keys and `syncAndBackup`).
+  - Added `SyncPluginSettingEntry` and `pluginSettings` in `SyncDeviceState` with Lamport revision tracking, SHA-256 content hashing, and end-to-end encryption inside `encryptedPayload`.
+  - Added interactive conflict resolution during manual sync (keep local, adopt remote, or exclude plugin) and non-destructive background notifications when concurrent edits occur offline.
+  - Added `Third-Party Plugin Settings` toggle and per-plugin exclusion checkboxes in Settings -> Sync & Backup, plus full localization across `en`, `ru`, and `zh-cn`.
+
 ## [0.6.8] - 2026-11-24
 
 ### Fixed

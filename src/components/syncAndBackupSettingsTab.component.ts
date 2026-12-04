@@ -6,6 +6,7 @@ import { CryptoService, EncryptionStatus } from '../services/crypto.service'
 import { SyncService, ConnectionTestResult, SyncTargetConfig } from '../services/sync.service'
 import { DeviceIdentityService } from '../services/device-identity.service'
 import { SyncEngineService } from '../services/sync-engine.service'
+import { SyncMergerService } from '../services/sync-merger.service'
 import { SyncClusterMember } from '../models/sync.model'
 import { registerTranslations } from '../i18n'
 import packageJson from '../../package.json'
@@ -418,6 +419,45 @@ interface UpdateInfo {
                         </label>
                         <div class="text-muted small">
                             {{ t('SYNC_BACKUP.SYNC.SYNC_COLOR_SCHEMES_HINT') }}
+                        </div>
+                    </div>
+
+                    <div class="form-check form-switch mb-2">
+                        <input
+                            class="form-check-input"
+                            type="checkbox"
+                            id="syncPluginSettingsCheck"
+                            [checked]="formData.syncPluginSettings"
+                            (change)="onFieldChange('syncPluginSettings', $any($event.target).checked)"
+                        />
+                        <label class="form-check-label fw-bold" for="syncPluginSettingsCheck">
+                            {{ t('SYNC_BACKUP.SYNC.SYNC_PLUGINS') }}
+                        </label>
+                        <div class="text-muted small">
+                            {{ t('SYNC_BACKUP.SYNC.SYNC_PLUGINS_HINT') }}
+                        </div>
+                    </div>
+
+                    <div *ngIf="formData.syncPluginSettings" class="ms-4 mb-3 p-2 border rounded bg-dark bg-opacity-25">
+                        <div class="small fw-semibold mb-2">
+                            {{ t('SYNC_BACKUP.SYNC.PLUGINS_LIST_TITLE') }}
+                        </div>
+                        <div *ngIf="discoveredPluginKeys.length === 0" class="text-muted small">
+                            {{ t('SYNC_BACKUP.SYNC.NO_PLUGINS_FOUND') }}
+                        </div>
+                        <div class="d-flex flex-wrap gap-3" *ngIf="discoveredPluginKeys.length > 0">
+                            <div class="form-check" *ngFor="let key of discoveredPluginKeys">
+                                <input
+                                    class="form-check-input"
+                                    type="checkbox"
+                                    [id]="'pluginKey_' + key"
+                                    [checked]="!isPluginKeyExcluded(key)"
+                                    (change)="onTogglePluginKey(key, $any($event.target).checked)"
+                                />
+                                <label class="form-check-label small" [for]="'pluginKey_' + key">
+                                    <code>{{ key }}</code>
+                                </label>
+                            </div>
                         </div>
                     </div>
 
@@ -1502,6 +1542,8 @@ export class SyncAndBackupSettingsTabComponent implements OnInit {
         syncProfiles: true,
         syncVault: false,
         syncColorSchemes: true,
+        syncPluginSettings: false,
+        excludedPluginKeys: [] as string[],
         syncOnStartup: true,
         syncOnFocus: false,
         syncOnConfigChange: true,
@@ -1555,6 +1597,7 @@ export class SyncAndBackupSettingsTabComponent implements OnInit {
     isCheckingUpdates: boolean = false
     hasCheckedUpdates: boolean = false
     updateInfo: UpdateInfo | null = null
+    discoveredPluginKeys: string[] = []
 
     get hasSavedPassword(): boolean {
         return !!(this.formData.encryptionPassword && this.formData.encryptionPassword.trim())
@@ -1573,6 +1616,7 @@ export class SyncAndBackupSettingsTabComponent implements OnInit {
         private syncService: SyncService,
         public deviceIdentity: DeviceIdentityService,
         public syncEngine: SyncEngineService,
+        private syncMerger: SyncMergerService,
         public translate: TranslateService,
         private app: AppService,
         private cdr: ChangeDetectorRef,
@@ -1597,8 +1641,17 @@ export class SyncAndBackupSettingsTabComponent implements OnInit {
             this.config.changed$.subscribe(() => {
                 if (this.config.store?.syncAndBackup) {
                     const currentSyncVault = !!this.config.store.syncAndBackup.syncVault
+                    let changed = false
                     if (this.formData.syncVault !== currentSyncVault) {
                         this.formData.syncVault = currentSyncVault
+                        changed = true
+                    }
+                    const currentExcluded: string[] = this.config.store.syncAndBackup.excludedPluginKeys || []
+                    if (JSON.stringify(this.formData.excludedPluginKeys) !== JSON.stringify(currentExcluded)) {
+                        this.formData.excludedPluginKeys = [...currentExcluded]
+                        changed = true
+                    }
+                    if (changed) {
                         this.cdr.detectChanges()
                     }
                 }
@@ -1636,6 +1689,8 @@ export class SyncAndBackupSettingsTabComponent implements OnInit {
             syncProfiles: saved.syncProfiles ?? true,
             syncVault: saved.syncVault ?? false,
             syncColorSchemes: saved.syncColorSchemes ?? true,
+            syncPluginSettings: saved.syncPluginSettings ?? false,
+            excludedPluginKeys: Array.isArray(saved.excludedPluginKeys) ? [...saved.excludedPluginKeys] : [],
 
             syncOnStartup: saved.syncOnStartup ?? true,
             syncOnFocus: saved.syncEnabled ? (saved.syncOnFocus ?? false) : false,
@@ -1660,6 +1715,27 @@ export class SyncAndBackupSettingsTabComponent implements OnInit {
         this.isTestingConnection = false
         this.showWebdavPassword = false
         this.remoteTargetDescription = this.backupService.getRemoteTargetDescription()
+        this.refreshDiscoveredPluginKeys()
+    }
+
+    refreshDiscoveredPluginKeys(): void {
+        const discovered = this.syncMerger.getDiscoverablePluginKeys()
+        const excluded = Array.isArray(this.formData.excludedPluginKeys) ? this.formData.excludedPluginKeys : []
+        this.discoveredPluginKeys = Array.from(new Set([...discovered, ...excluded])).sort((a, b) => a.localeCompare(b))
+    }
+
+    isPluginKeyExcluded(key: string): boolean {
+        return Array.isArray(this.formData.excludedPluginKeys) && this.formData.excludedPluginKeys.includes(key)
+    }
+
+    onTogglePluginKey(key: string, include: boolean): void {
+        const excluded = new Set<string>(this.formData.excludedPluginKeys || [])
+        if (include) {
+            excluded.delete(key)
+        } else {
+            excluded.add(key)
+        }
+        this.onFieldChange('excludedPluginKeys', Array.from(excluded))
     }
 
     onProviderChange(provider: string): void {

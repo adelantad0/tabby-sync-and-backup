@@ -90,6 +90,10 @@ export const zhCN = {
             SYNC_PROFILES_HINT: 'SSH、Telnet、串口及本地终端配置方案',
             SYNC_COLOR_SCHEMES: '配色方案与主题 (Color Schemes)',
             SYNC_COLOR_SCHEMES_HINT: '自定义终端配色方案',
+            SYNC_PLUGINS: '第三方插件设置',
+            SYNC_PLUGINS_HINT: '同步其他已安装插件的设置（不含 Tabby 核心与 Sync & Backup）',
+            PLUGINS_LIST_TITLE: '检测到的插件配置项：',
+            NO_PLUGINS_FOUND: '当前 config.yaml 中未检测到第三方插件设置。',
             SYNC_VAULT: '加密密码库与凭证 (Vault)',
             SYNC_VAULT_HINT: '已保存的密码、私钥及敏感令牌',
             VAULT_CONFIRM_TITLE: 'Vault 密码库同步',
@@ -221,6 +225,11 @@ export const zhCN = {
             VAULT_ADOPTED_REMOTE: '已从设备 {device} 更新 Vault。',
             VAULT_SYNC_DISABLED_NOTICE: 'Vault 同步已禁用。重新启用前请检查“设置 -> Vault”中的密钥。',
             VAULT_CONFLICT_BACKGROUND: '检测到与 {device} 的 Vault 冲突。请运行手动同步进行解决。',
+            PLUGIN_KEPT_LOCAL: '已保留插件 “{plugin}” 的本地设置。',
+            PLUGIN_ADOPTED_REMOTE: '已从设备 {device} 更新插件 “{plugin}” 的设置。',
+            PLUGIN_EXCLUDED_NOTICE: '已将插件 “{plugin}” 排除在同步之外。',
+            PLUGIN_CONFLICT_BACKGROUND: '检测到插件设置冲突 ({plugins})。请运行手动同步以选择保留版本。',
+            PLUGIN_RESTART_HINT: '部分已更新的插件设置可能需要重启 Tabby 后才能生效。',
         },
 
         CONFLICT: {
@@ -229,6 +238,11 @@ export const zhCN = {
             VAULT_KEEP_LOCAL: '保留本地 Vault ({device})',
             VAULT_ADOPT_REMOTE: '采用远程 Vault ({device})',
             VAULT_ABORT_AND_DISABLE: '取消（禁用 Vault 同步）',
+            PLUGIN_TITLE: '插件设置冲突：{plugin}',
+            PLUGIN_DETAIL: '插件 “{plugin}” 的设置在本地设备 ({localDevice}) 和远程设备 ({remoteDevice}) 上被分别修改。\n\n请选择操作：',
+            PLUGIN_KEEP_LOCAL: '保留本地 ({device})',
+            PLUGIN_ADOPT_REMOTE: '采用远程 ({device})',
+            PLUGIN_EXCLUDE: '将 “{plugin}” 排除出同步',
         },
 
         TOOLBAR: {

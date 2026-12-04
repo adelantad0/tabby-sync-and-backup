@@ -1,9 +1,12 @@
 import { Injectable, Optional } from '@angular/core'
 import { ConfigService, VaultService } from 'tabby-core'
 import {
+    CORE_TABBY_CONFIG_KEYS,
+    PluginSettingConflictInfo,
     SyncDeviceState,
     SyncProfileEntry,
     SyncProfileGroupEntry,
+    SyncPluginSettingEntry,
     SyncVaultState,
     SyncMergeResult,
 } from '../models/sync.model'
@@ -18,6 +21,25 @@ export class SyncMergerService {
         private deviceIdentity: DeviceIdentityService,
         @Optional() private vault?: VaultService,
     ) {}
+
+    /**
+     * Discover top-level third-party plugin configuration keys in `config.store`,
+     * excluding Tabby core keys and `syncAndBackup`.
+     */
+    getDiscoverablePluginKeys(): string[] {
+        const store = this.config.store
+        if (!store || typeof store !== 'object') return []
+
+        return Object.keys(store)
+            .filter(key => {
+                if (CORE_TABBY_CONFIG_KEYS.has(key) || key.startsWith('_')) {
+                    return false
+                }
+                const val = store[key]
+                return val !== undefined && val !== null && typeof val !== 'function'
+            })
+            .sort((a, b) => a.localeCompare(b))
+    }
 
     /**
      * Build the local device's current SyncDeviceState from Tabby config.store
@@ -238,6 +260,55 @@ export class SyncMergerService {
             }
         }
 
+        // 6. Process third-party plugin settings
+        let pluginSettingsState: Record<string, SyncPluginSettingEntry> | undefined = undefined
+        const isPluginSyncEnabled = !!this.config.store?.syncAndBackup?.syncPluginSettings
+        if (isPluginSyncEnabled) {
+            pluginSettingsState = {}
+            const excludedKeys = new Set<string>(this.config.store?.syncAndBackup?.excludedPluginKeys || [])
+            const prevPluginSettings = previousState?.pluginSettings || {}
+
+            for (const pluginKey of this.getDiscoverablePluginKeys()) {
+                if (excludedKeys.has(pluginKey)) continue
+
+                let clonedData: any
+                try {
+                    clonedData = JSON.parse(JSON.stringify(this.config.store[pluginKey]))
+                } catch {
+                    continue
+                }
+
+                const contentHash = this.deviceIdentity.hashContent(clonedData)
+                const prev = prevPluginSettings[pluginKey]
+
+                if (!prev) {
+                    pluginSettingsState[pluginKey] = {
+                        rev: 1,
+                        baseRev: 0,
+                        contentHash,
+                        updatedAt: new Date().toISOString(),
+                        data: clonedData,
+                    }
+                } else if (prev.contentHash === contentHash) {
+                    pluginSettingsState[pluginKey] = {
+                        rev: prev.rev || 1,
+                        baseRev: prev.baseRev || 0,
+                        contentHash,
+                        updatedAt: prev.updatedAt || new Date().toISOString(),
+                        data: clonedData,
+                    }
+                } else {
+                    pluginSettingsState[pluginKey] = {
+                        rev: (prev.rev || 1) + 1,
+                        baseRev: prev.rev || 1,
+                        contentHash,
+                        updatedAt: new Date().toISOString(),
+                        data: clonedData,
+                    }
+                }
+            }
+        }
+
         return {
             formatVersion: 1,
             deviceId,
@@ -247,6 +318,7 @@ export class SyncMergerService {
             profiles: profileEntries,
             profileGroups: groupEntries,
             vault: vaultState,
+            pluginSettings: pluginSettingsState,
         }
     }
 
@@ -267,6 +339,7 @@ export class SyncMergerService {
             groupsUpdated: 0,
             groupsDeleted: 0,
             vaultUpdated: false,
+            pluginSettingsUpdated: 0,
             themesUpdated: 0,
         }
 
@@ -562,7 +635,90 @@ export class SyncMergerService {
         }
 
         // -------------------------------------------------------------
-        // D. APPLY CHANGES TO TABBY CONFIG STORE & SAVE
+        // D. MERGE THIRD-PARTY PLUGIN SETTINGS
+        // -------------------------------------------------------------
+        const isPluginSyncEnabled = !!this.config.store?.syncAndBackup?.syncPluginSettings
+        if (isPluginSyncEnabled) {
+            const excludedKeys = new Set<string>(this.config.store?.syncAndBackup?.excludedPluginKeys || [])
+            if (!mergedState.pluginSettings) {
+                mergedState.pluginSettings = {}
+            }
+
+            for (const peerState of peerStates) {
+                if (!peerState.pluginSettings) continue
+
+                for (const [pluginKey, remoteEntry] of Object.entries(peerState.pluginSettings)) {
+                    if (CORE_TABBY_CONFIG_KEYS.has(pluginKey) || pluginKey.startsWith('_') || excludedKeys.has(pluginKey)) {
+                        continue
+                    }
+                    if (!remoteEntry || remoteEntry.data === undefined) continue
+
+                    const localEntry = mergedState.pluginSettings[pluginKey]
+                    const currentLocalValue = this.config.store[pluginKey]
+                    const hasLocal = currentLocalValue !== undefined && currentLocalValue !== null
+                    const localHash = localEntry?.contentHash || (hasLocal ? this.deviceIdentity.hashContent(currentLocalValue) : '')
+
+                    if (localHash === remoteEntry.contentHash) {
+                        // Identical content, fast-forward rev
+                        if (localEntry) {
+                            localEntry.rev = Math.max(localEntry.rev || 1, remoteEntry.rev || 1)
+                        }
+                    } else if (!hasLocal) {
+                        // Local machine does not have settings for this plugin yet, adopt safely
+                        console.log(
+                            `[tabby-sync-and-backup] Adopting plugin settings for "${pluginKey}" from peer "${peerState.deviceName || peerState.deviceId}" (rev ${remoteEntry.rev})`
+                        )
+                        this.config.store[pluginKey] = JSON.parse(JSON.stringify(remoteEntry.data))
+                        mergedState.pluginSettings[pluginKey] = { ...remoteEntry }
+                        result.pluginSettingsUpdated++
+                    } else {
+                        // Both have settings for this plugin, compare Lamport revisions
+                        const localRev = localEntry?.rev || 1
+                        const remoteRev = remoteEntry.rev || 1
+                        const localBase = localEntry?.baseRev || 0
+                        const remoteBase = remoteEntry.baseRev || 0
+
+                        if (remoteRev > localRev && remoteBase >= localRev) {
+                            // Fast-forward: remote is strictly newer ancestor
+                            console.log(
+                                `[tabby-sync-and-backup] Remote plugin settings "${pluginKey}" from "${peerState.deviceName || peerState.deviceId}" are newer (rev ${remoteRev} > ${localRev}). Updating local.`
+                            )
+                            this.config.store[pluginKey] = JSON.parse(JSON.stringify(remoteEntry.data))
+                            mergedState.pluginSettings[pluginKey] = { ...remoteEntry }
+                            result.pluginSettingsUpdated++
+                        } else if (localRev > remoteRev && localBase >= remoteRev) {
+                            // Local is strictly newer ancestor, keep local
+                        } else {
+                            // Concurrent conflict (parallel offline edits)
+                            console.warn(
+                                `[tabby-sync-and-backup] Plugin settings conflict detected for "${pluginKey}" with peer "${peerState.deviceName || peerState.deviceId}". Local rev ${localRev}, Remote rev ${remoteRev}.`
+                            )
+                            if (!result.pluginSettingsConflicts) {
+                                result.pluginSettingsConflicts = []
+                            }
+                            const conflictInfo: PluginSettingConflictInfo = {
+                                pluginKey,
+                                localDeviceName: localState.deviceName,
+                                remoteDeviceId: peerState.deviceId,
+                                remoteDeviceName: peerState.deviceName || peerState.deviceId,
+                                localUpdatedAt: localEntry?.updatedAt,
+                                remoteUpdatedAt: remoteEntry.updatedAt,
+                                remoteEntry,
+                            }
+                            const existingIdx = result.pluginSettingsConflicts.findIndex(c => c.pluginKey === pluginKey)
+                            if (existingIdx >= 0) {
+                                result.pluginSettingsConflicts[existingIdx] = conflictInfo
+                            } else {
+                                result.pluginSettingsConflicts.push(conflictInfo)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // -------------------------------------------------------------
+        // E. APPLY CHANGES TO TABBY CONFIG STORE & SAVE
         // -------------------------------------------------------------
         const hasChanges =
             result.profilesAdded > 0 ||
@@ -572,7 +728,8 @@ export class SyncMergerService {
             result.groupsAdded > 0 ||
             result.groupsUpdated > 0 ||
             result.groupsDeleted > 0 ||
-            result.vaultUpdated
+            result.vaultUpdated ||
+            result.pluginSettingsUpdated > 0
 
         if (hasChanges) {
             this.config.store.profiles = localProfiles

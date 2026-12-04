@@ -105,6 +105,7 @@ export class SyncEngineService {
                 profiles: initialLocalState.profiles,
                 groups: initialLocalState.profileGroups,
                 vault: initialLocalState.vault,
+                pluginSettings: initialLocalState.pluginSettings,
                 colorSchemes: initialLocalState.themes,
             })
         } catch {
@@ -135,6 +136,7 @@ export class SyncEngineService {
                             profiles: localState.profiles,
                             groups: localState.profileGroups,
                             vault: localState.vault,
+                            pluginSettings: localState.pluginSettings,
                             colorSchemes: localState.themes,
                         }
                         const currentHash = this.deviceIdentity.hashContent(contentToHash)
@@ -193,6 +195,7 @@ export class SyncEngineService {
                     groupsUpdated: 0,
                     groupsDeleted: 0,
                     vaultUpdated: false,
+                    pluginSettingsUpdated: 0,
                     themesUpdated: 0,
                 }
             )
@@ -322,6 +325,100 @@ export class SyncEngineService {
                 }
             }
 
+            // Interactive Third-Party Plugin Settings Conflict Resolution
+            if (result.pluginSettingsConflicts && result.pluginSettingsConflicts.length > 0) {
+                console.warn('[tabby-sync-and-backup] Plugin settings conflicts detected:', result.pluginSettingsConflicts)
+
+                if (manual) {
+                    for (const conflict of result.pluginSettingsConflicts) {
+                        const res = await this.platform.showMessageBox({
+                            type: 'warning',
+                            message: this.translate.instant('SYNC_BACKUP.CONFLICT.PLUGIN_TITLE', {
+                                plugin: conflict.pluginKey,
+                            }),
+                            detail: this.translate.instant('SYNC_BACKUP.CONFLICT.PLUGIN_DETAIL', {
+                                plugin: conflict.pluginKey,
+                                localDevice: conflict.localDeviceName,
+                                remoteDevice: conflict.remoteDeviceName,
+                            }),
+                            buttons: [
+                                this.translate.instant('SYNC_BACKUP.CONFLICT.PLUGIN_KEEP_LOCAL', { device: conflict.localDeviceName }),
+                                this.translate.instant('SYNC_BACKUP.CONFLICT.PLUGIN_ADOPT_REMOTE', { device: conflict.remoteDeviceName }),
+                                this.translate.instant('SYNC_BACKUP.CONFLICT.PLUGIN_EXCLUDE', { plugin: conflict.pluginKey }),
+                            ],
+                            defaultId: 0,
+                            cancelId: 2,
+                        })
+
+                        if (res.response === 0) {
+                            console.log(`[tabby-sync-and-backup] User chose to KEEP LOCAL settings for plugin "${conflict.pluginKey}".`)
+                            if (!mergedState.pluginSettings) mergedState.pluginSettings = {}
+                            const localEntry = mergedState.pluginSettings[conflict.pluginKey]
+                            const localRev = localEntry?.rev || 1
+                            const remoteRev = conflict.remoteEntry.rev || 1
+                            const newRev = Math.max(localRev, remoteRev) + 1
+                            if (localEntry) {
+                                localEntry.rev = newRev
+                                localEntry.baseRev = localRev
+                                localEntry.updatedAt = new Date().toISOString()
+                            }
+                            this.notifications.notice(
+                                this.translate.instant('SYNC_BACKUP.NOTIFICATIONS.PLUGIN_KEPT_LOCAL', {
+                                    plugin: conflict.pluginKey,
+                                })
+                            )
+                        } else if (res.response === 1) {
+                            console.log(
+                                `[tabby-sync-and-backup] User chose to ADOPT REMOTE settings for plugin "${conflict.pluginKey}" from "${conflict.remoteDeviceName}".`
+                            )
+                            this.config.store[conflict.pluginKey] = JSON.parse(JSON.stringify(conflict.remoteEntry.data))
+                            if (!mergedState.pluginSettings) mergedState.pluginSettings = {}
+                            const localRev = mergedState.pluginSettings[conflict.pluginKey]?.rev || 1
+                            const remoteRev = conflict.remoteEntry.rev || 1
+                            const newRev = Math.max(localRev, remoteRev) + 1
+                            mergedState.pluginSettings[conflict.pluginKey] = {
+                                ...conflict.remoteEntry,
+                                rev: newRev,
+                                baseRev: remoteRev,
+                                updatedAt: new Date().toISOString(),
+                            }
+                            await this.config.save()
+                            result.pluginSettingsUpdated++
+                            this.notifications.notice(
+                                this.translate.instant('SYNC_BACKUP.NOTIFICATIONS.PLUGIN_ADOPTED_REMOTE', {
+                                    plugin: conflict.pluginKey,
+                                    device: conflict.remoteDeviceName,
+                                })
+                            )
+                        } else {
+                            console.log(`[tabby-sync-and-backup] User chose to EXCLUDE plugin "${conflict.pluginKey}" from sync.`)
+                            if (!this.config.store.syncAndBackup) {
+                                this.config.store.syncAndBackup = {}
+                            }
+                            const excluded = new Set<string>(this.config.store.syncAndBackup.excludedPluginKeys || [])
+                            excluded.add(conflict.pluginKey)
+                            this.config.store.syncAndBackup.excludedPluginKeys = Array.from(excluded)
+                            if (mergedState.pluginSettings) {
+                                delete mergedState.pluginSettings[conflict.pluginKey]
+                            }
+                            await this.config.save()
+                            this.notifications.notice(
+                                this.translate.instant('SYNC_BACKUP.NOTIFICATIONS.PLUGIN_EXCLUDED_NOTICE', {
+                                    plugin: conflict.pluginKey,
+                                })
+                            )
+                        }
+                    }
+                } else {
+                    const pluginNames = result.pluginSettingsConflicts.map(c => c.pluginKey).join(', ')
+                    this.notifications.notice(
+                        this.translate.instant('SYNC_BACKUP.NOTIFICATIONS.PLUGIN_CONFLICT_BACKGROUND', {
+                            plugins: pluginNames,
+                        })
+                    )
+                }
+            }
+
             // STEP 4: Publish updated state to devices/<deviceId>.json
             await this.syncService.publishDeviceState(target, mergedState)
 
@@ -349,6 +446,7 @@ export class SyncEngineService {
                     profiles: mergedState.profiles,
                     groups: mergedState.profileGroups,
                     vault: mergedState.vault,
+                    pluginSettings: mergedState.pluginSettings,
                     colorSchemes: mergedState.themes,
                 })
             } catch {
@@ -372,7 +470,8 @@ export class SyncEngineService {
                 result.groupsAdded +
                 result.groupsUpdated +
                 result.groupsDeleted +
-                (result.vaultUpdated ? 1 : 0)
+                (result.vaultUpdated ? 1 : 0) +
+                result.pluginSettingsUpdated
 
             if (changesCount > 0) {
                 const parts: string[] = []
@@ -381,9 +480,13 @@ export class SyncEngineService {
                 if (result.profilesDeleted > 0) parts.push(`-${result.profilesDeleted} deleted`)
                 if (result.conflictsCreated > 0) parts.push(`!${result.conflictsCreated} conflicts`)
                 if (result.vaultUpdated) parts.push(`~vault updated`)
+                if (result.pluginSettingsUpdated > 0) parts.push(`~${result.pluginSettingsUpdated} plugins`)
                 const summary = parts.join(', ')
 
                 this.notifications.notice(this.translate.instant('SYNC_BACKUP.NOTIFICATIONS.SYNC_COMPLETED', { summary }))
+                if (result.pluginSettingsUpdated > 0) {
+                    this.notifications.notice(this.translate.instant('SYNC_BACKUP.NOTIFICATIONS.PLUGIN_RESTART_HINT'))
+                }
             } else if (manual) {
                 this.notifications.notice(this.translate.instant('SYNC_BACKUP.NOTIFICATIONS.SYNC_UP_TO_DATE'))
             }

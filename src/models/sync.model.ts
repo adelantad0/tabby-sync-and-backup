@@ -42,6 +42,46 @@ export interface SyncVaultState {
 }
 
 /**
+ * Built-in Tabby core configuration keys (and our own plugin key) that must be
+ * excluded when discovering third-party plugin settings in `config.store`.
+ */
+export const CORE_TABBY_CONFIG_KEYS = new Set<string>([
+    'version',
+    'profiles',
+    'groups',
+    'profileGroups',
+    'vault',
+    'hotkeys',
+    'terminal',
+    'appearance',
+    'ssh',
+    'serial',
+    'telnet',
+    'clickableLinks',
+    'hacks',
+    'accessibility',
+    'enableAnalytics',
+    'enableWelcomeTab',
+    'language',
+    'pluginBlacklist',
+    'recoverTabs',
+    'encrypted',
+    'configSync',
+    'syncAndBackup',
+])
+
+/**
+ * Sync entry for a third-party plugin's settings section in `config.store`
+ */
+export interface SyncPluginSettingEntry {
+    rev: number
+    baseRev: number
+    contentHash: string
+    updatedAt: string
+    data: any
+}
+
+/**
  * Sync entry for custom color themes
  */
 export interface SyncThemeEntry {
@@ -70,6 +110,7 @@ export interface SyncDeviceState {
     profiles: Record<string, SyncProfileEntry>
     profileGroups?: Record<string, SyncProfileGroupEntry>
     vault?: SyncVaultState
+    pluginSettings?: Record<string, SyncPluginSettingEntry>
     themes?: Record<string, SyncThemeEntry>
 }
 
@@ -108,6 +149,19 @@ export interface VaultConflictInfo {
 }
 
 /**
+ * Conflict information for a third-party plugin settings section
+ */
+export interface PluginSettingConflictInfo {
+    pluginKey: string
+    localDeviceName: string
+    remoteDeviceId: string
+    remoteDeviceName: string
+    localUpdatedAt?: string
+    remoteUpdatedAt?: string
+    remoteEntry: SyncPluginSettingEntry
+}
+
+/**
  * Merge outcome summary for reporting and UI feedback
  */
 export interface SyncMergeResult {
@@ -120,6 +174,8 @@ export interface SyncMergeResult {
     groupsDeleted: number
     vaultUpdated: boolean
     vaultConflict?: VaultConflictInfo
+    pluginSettingsUpdated: number
+    pluginSettingsConflicts?: PluginSettingConflictInfo[]
     themesUpdated: number
 }
 

@@ -103,6 +103,7 @@ export class SyncService {
                 profiles: stateToPublish.profiles || {},
                 profileGroups: stateToPublish.profileGroups || {},
                 vault: stateToPublish.vault,
+                pluginSettings: stateToPublish.pluginSettings,
                 themes: stateToPublish.themes,
             }
             const encryptedPayload = CryptoService.encrypt(JSON.stringify(payloadToEncrypt), masterPassword)
@@ -114,6 +115,7 @@ export class SyncService {
             stateToPublish.profiles = {}
             stateToPublish.profileGroups = {}
             delete stateToPublish.vault
+            delete stateToPublish.pluginSettings
             delete stateToPublish.themes
         } else {
             stateToPublish.isEncrypted = false
@@ -182,6 +184,7 @@ export class SyncService {
             rawState.profiles = decryptedData.profiles || {}
             rawState.profileGroups = decryptedData.profileGroups || {}
             rawState.vault = decryptedData.vault
+            rawState.pluginSettings = decryptedData.pluginSettings
             rawState.themes = decryptedData.themes
             return rawState
         } catch (e: any) {
