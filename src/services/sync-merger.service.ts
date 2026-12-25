@@ -746,29 +746,30 @@ export class SyncMergerService {
 
                         const remoteDescendsFromLocal =
                             remoteRev > localRev &&
-                            ((remoteBase >= localRev &&
-                                !!remoteEntry.baseHash &&
-                                remoteEntry.baseHash === localHash) ||
-                                remoteAlreadyResolvedLocal)
+                            remoteBase >= localRev &&
+                            !!remoteEntry.baseHash &&
+                            remoteEntry.baseHash === localHash
 
                         const localDescendsFromRemote =
                             localRev > remoteRev &&
-                            ((localBase >= remoteRev &&
-                                !!localEntry?.baseHash &&
-                                localEntry.baseHash === remoteEntry.contentHash) ||
-                                localAlreadyResolvedRemote)
+                            localBase >= remoteRev &&
+                            !!localEntry?.baseHash &&
+                            localEntry.baseHash === remoteEntry.contentHash
 
                         // Both devices may have independently resolved the same conflict with "Keep local",
-                        // producing equal revisions where each entry records the other's contentHash as baseHash.
+                        // producing either equal symmetric baseHash entries or mutually resolved hashes.
                         // Break that deadlock deterministically by deviceId so both converge without looping.
                         const symmetricKeepLocal =
-                            localRev === remoteRev &&
-                            localRev > 1 &&
-                            localBase === remoteBase &&
-                            !!localEntry?.baseHash &&
-                            !!remoteEntry.baseHash &&
-                            localEntry.baseHash === remoteEntry.contentHash &&
-                            remoteEntry.baseHash === localHash
+                            (localAlreadyResolvedRemote && remoteAlreadyResolvedLocal) ||
+                            (localRev === remoteRev &&
+                                localRev > 1 &&
+                                localBase === remoteBase &&
+                                !!localEntry?.baseHash &&
+                                !!remoteEntry.baseHash &&
+                                localEntry.baseHash === remoteEntry.contentHash &&
+                                remoteEntry.baseHash === localHash)
+
+                        const convergeRev = Math.max(localRev, remoteRev) + 1
 
                         if (symmetricKeepLocal) {
                             const localWins = localState.deviceId > peerState.deviceId
@@ -779,6 +780,9 @@ export class SyncMergerService {
                                 console.log(
                                     `[tabby-sync-and-backup] Plugin settings "${pluginKey}" have symmetric keep-local revisions; local device "${localState.deviceId}" wins tie-break.`
                                 )
+                                if (localEntry) {
+                                    localEntry.rev = Math.max(localEntry.rev || 1, remoteRev)
+                                }
                                 result.pluginSettingsTieBreaks.push({
                                     pluginKey,
                                     localWon: true,
@@ -789,13 +793,43 @@ export class SyncMergerService {
                                     `[tabby-sync-and-backup] Plugin settings "${pluginKey}" have symmetric keep-local revisions; adopting peer "${peerState.deviceId}" via tie-break.`
                                 )
                                 this.applyPluginSettingToConfigStore(pluginKey, remoteEntry.data)
-                                mergedState.pluginSettings[pluginKey] = { ...remoteEntry }
+                                mergedState.pluginSettings[pluginKey] = {
+                                    ...remoteEntry,
+                                    rev: Math.max(localRev, remoteRev),
+                                }
                                 result.pluginSettingsUpdated++
                                 result.pluginSettingsTieBreaks.push({
                                     pluginKey,
                                     localWon: false,
                                     winnerDeviceName: peerState.deviceName || peerState.deviceId,
                                 })
+                            }
+                        } else if (remoteAlreadyResolvedLocal && !localAlreadyResolvedRemote) {
+                            // Peer explicitly resolved our exact local contentHash (even if our local rev drifted higher).
+                            console.log(
+                                `[tabby-sync-and-backup] Peer "${peerState.deviceName || peerState.deviceId}" already resolved local "${pluginKey}" hash; adopting remote (rev ${remoteRev} vs local ${localRev} -> ${convergeRev}).`
+                            )
+                            this.applyPluginSettingToConfigStore(pluginKey, remoteEntry.data)
+                            const mergedResolved = new Set<string>([
+                                ...(Array.isArray(localEntry?.resolvedRemoteHashes) ? localEntry.resolvedRemoteHashes : []),
+                                ...(Array.isArray(remoteEntry.resolvedRemoteHashes) ? remoteEntry.resolvedRemoteHashes : []),
+                                localHash,
+                            ])
+                            mergedState.pluginSettings[pluginKey] = {
+                                ...remoteEntry,
+                                rev: convergeRev,
+                                baseRev: remoteRev,
+                                resolvedRemoteHashes: Array.from(mergedResolved).slice(-20),
+                            }
+                            result.pluginSettingsUpdated++
+                        } else if (localAlreadyResolvedRemote && !remoteAlreadyResolvedLocal) {
+                            // We explicitly resolved remote's exact contentHash (even if remote rev drifted higher).
+                            console.log(
+                                `[tabby-sync-and-backup] Local already resolved peer "${peerState.deviceName || peerState.deviceId}" hash for "${pluginKey}"; keeping local (rev ${localRev} vs remote ${remoteRev} -> ${convergeRev}).`
+                            )
+                            if (localEntry) {
+                                localEntry.rev = convergeRev
+                                localEntry.baseRev = Math.max(localEntry.baseRev || 0, remoteRev)
                             }
                         } else if (remoteDescendsFromLocal) {
                             // Fast-forward: remote is strictly newer ancestor

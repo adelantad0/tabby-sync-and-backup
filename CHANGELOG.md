@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.6] - 2026-12-25
+
+### Fixed
+- **Converge Plugin Settings Even When Revision Counters Diverge**:
+  - Honored `resolvedRemoteHashes` regardless of stale revision numbers (e.g. `Local rev 10, Remote rev 8` after an iCloud delay) so a device whose exact `contentHash` was explicitly superseded by a peer immediately converges without re-prompting.
+  - Extended symmetric **Keep local** detection to also catch mutually resolved hash sets (`localAlreadyResolvedRemote && remoteAlreadyResolvedLocal`).
+
 ## [0.7.5] - 2026-12-25
 
 ### Fixed
