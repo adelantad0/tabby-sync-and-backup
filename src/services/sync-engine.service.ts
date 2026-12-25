@@ -6,6 +6,7 @@ import { SyncMergerService } from './sync-merger.service'
 import { BackupService } from './backup.service'
 import { registerTranslations } from '../i18n'
 import {
+    SyncDeviceState,
     SyncMergeResult,
     SyncClusterMember,
     SyncPasswordRequiredError,
@@ -29,6 +30,7 @@ export class SyncEngineService {
     private isInitialized = false
     private configChangeTimer: any = null
     private lastSyncedConfigHash = ''
+    private lastPublishedState: SyncDeviceState | null = null
 
     constructor(
         private config: ConfigService,
@@ -230,15 +232,43 @@ export class SyncEngineService {
                 console.warn('[tabby-sync-and-backup] Could not create Pre-Sync backup:', backupErr)
             }
 
-            // STEP 2: Fetch peer device states from cluster storage
-            const clusterStates = await this.syncService.fetchClusterDeviceStates(target)
-            console.log(`[tabby-sync-and-backup] Fetched ${clusterStates.length} device states from cluster.`)
+            // STEP 2: Fetch device states from cluster storage.
+            // Only request our own published snapshot when the in-memory baseline is absent (e.g. after restart).
+            const localDeviceId = this.deviceIdentity.getDeviceId()
+            const needsOwnBaseline = !this.lastPublishedState
+            const clusterStates = await this.syncService.fetchClusterDeviceStates(target, needsOwnBaseline)
+            const ownPublishedState = needsOwnBaseline
+                ? (clusterStates.find(s => s.deviceId === localDeviceId) || null)
+                : null
+            const peerStates = clusterStates.filter(s => s.deviceId !== localDeviceId)
+            console.log(`[tabby-sync-and-backup] Fetched ${peerStates.length} peer device states from cluster.`)
 
             // STEP 3: Build local device state and merge
-            const cachedPreviousState = this.config.store?.syncAndBackup?._lastPublishedState || null
+            const cachedPreviousState = this.lastPublishedState || ownPublishedState
             const localState = this.syncMerger.buildLocalDeviceState(cachedPreviousState)
 
-            const { mergedState, result } = await this.syncMerger.mergeClusterStates(localState, clusterStates)
+            const { mergedState, result } = await this.syncMerger.mergeClusterStates(localState, peerStates)
+
+            // Notify user when a symmetric keep-local conflict was resolved by deterministic tie-break
+            if (result.pluginSettingsTieBreaks && result.pluginSettingsTieBreaks.length > 0) {
+                for (const tb of result.pluginSettingsTieBreaks) {
+                    if (tb.localWon) {
+                        this.notifications.notice(
+                            this.translate.instant('SYNC_BACKUP.NOTIFICATIONS.PLUGIN_TIE_BREAK_WINNER', {
+                                plugin: tb.pluginKey,
+                                device: tb.winnerDeviceName,
+                            })
+                        )
+                    } else {
+                        this.notifications.notice(
+                            this.translate.instant('SYNC_BACKUP.NOTIFICATIONS.PLUGIN_TIE_BREAK_ADOPTED', {
+                                plugin: tb.pluginKey,
+                                device: tb.winnerDeviceName,
+                            })
+                        )
+                    }
+                }
+            }
 
             // Interactive Vault Conflict Resolution
             if (result.vaultConflict) {
@@ -423,11 +453,11 @@ export class SyncEngineService {
             }
             await this.syncService.updateClusterRegistry(target, currentMember)
 
-            // Cache published state locally in config store
+            // Cache published state in memory without polluting Tabby's ConfigProxy
+            this.lastPublishedState = JSON.parse(JSON.stringify(mergedState))
             if (!this.config.store.syncAndBackup) {
                 this.config.store.syncAndBackup = {}
             }
-            this.config.store.syncAndBackup._lastPublishedState = mergedState
             this.config.store.syncAndBackup.lastSyncedAt = Date.now()
             await this.config.save()
 

@@ -134,6 +134,8 @@ export class SyncAndBackupConfigProvider extends ConfigProvider {
             syncProfiles: true,
             syncVault: false,
             syncColorSchemes: true,
+            syncPluginSettings: false,
+            excludedPluginKeys: [],
 
             // Sync triggers
             syncOnStartup: true,

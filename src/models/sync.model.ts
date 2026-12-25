@@ -163,6 +163,15 @@ export interface PluginSettingConflictInfo {
 }
 
 /**
+ * Details of a symmetric keep-local tie-break resolved automatically
+ */
+export interface PluginSettingTieBreakInfo {
+    pluginKey: string
+    localWon: boolean
+    winnerDeviceName: string
+}
+
+/**
  * Merge outcome summary for reporting and UI feedback
  */
 export interface SyncMergeResult {
@@ -177,6 +186,7 @@ export interface SyncMergeResult {
     vaultConflict?: VaultConflictInfo
     pluginSettingsUpdated: number
     pluginSettingsConflicts?: PluginSettingConflictInfo[]
+    pluginSettingsTieBreaks?: PluginSettingTieBreakInfo[]
     themesUpdated: number
 }
 

@@ -747,7 +747,46 @@ export class SyncMergerService {
                             !!localEntry?.baseHash &&
                             localEntry.baseHash === remoteEntry.contentHash
 
-                        if (remoteDescendsFromLocal) {
+                        // Both devices may have independently resolved the same conflict with "Keep local",
+                        // producing equal revisions where each entry records the other's contentHash as baseHash.
+                        // Break that deadlock deterministically by deviceId so both converge without looping.
+                        const symmetricKeepLocal =
+                            localRev === remoteRev &&
+                            localRev > 1 &&
+                            localBase === remoteBase &&
+                            !!localEntry?.baseHash &&
+                            !!remoteEntry.baseHash &&
+                            localEntry.baseHash === remoteEntry.contentHash &&
+                            remoteEntry.baseHash === localHash
+
+                        if (symmetricKeepLocal) {
+                            const localWins = localState.deviceId > peerState.deviceId
+                            if (!result.pluginSettingsTieBreaks) {
+                                result.pluginSettingsTieBreaks = []
+                            }
+                            if (localWins) {
+                                console.log(
+                                    `[tabby-sync-and-backup] Plugin settings "${pluginKey}" have symmetric keep-local revisions; local device "${localState.deviceId}" wins tie-break.`
+                                )
+                                result.pluginSettingsTieBreaks.push({
+                                    pluginKey,
+                                    localWon: true,
+                                    winnerDeviceName: localState.deviceName || localState.deviceId,
+                                })
+                            } else {
+                                console.log(
+                                    `[tabby-sync-and-backup] Plugin settings "${pluginKey}" have symmetric keep-local revisions; adopting peer "${peerState.deviceId}" via tie-break.`
+                                )
+                                this.applyPluginSettingToConfigStore(pluginKey, remoteEntry.data)
+                                mergedState.pluginSettings[pluginKey] = { ...remoteEntry }
+                                result.pluginSettingsUpdated++
+                                result.pluginSettingsTieBreaks.push({
+                                    pluginKey,
+                                    localWon: false,
+                                    winnerDeviceName: peerState.deviceName || peerState.deviceId,
+                                })
+                            }
+                        } else if (remoteDescendsFromLocal) {
                             // Fast-forward: remote is strictly newer ancestor
                             console.log(
                                 `[tabby-sync-and-backup] Remote plugin settings "${pluginKey}" from "${peerState.deviceName || peerState.deviceId}" are newer (rev ${remoteRev} > ${localRev}). Updating local.`

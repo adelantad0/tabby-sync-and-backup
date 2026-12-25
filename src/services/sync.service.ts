@@ -194,9 +194,11 @@ export class SyncService {
     }
 
     /**
-     * Read all device states in sync/devices/*.json across the cluster
+     * Read device states in sync/devices/*.json across the cluster.
+     * When includeSelf is true, the caller's own published snapshot is included
+     * as well so revision lineage can be restored after a restart.
      */
-    async fetchClusterDeviceStates(target: SyncTargetConfig): Promise<SyncDeviceState[]> {
+    async fetchClusterDeviceStates(target: SyncTargetConfig, includeSelf = false): Promise<SyncDeviceState[]> {
         await this.ensureSyncStructure(target)
         const states: SyncDeviceState[] = []
         const localDeviceId = this.deviceIdentity.getDeviceId()
@@ -212,14 +214,21 @@ export class SyncService {
                     const content = fs.readFileSync(path.join(devicesDir, file), 'utf8')
                     const parsed: SyncDeviceState = JSON.parse(content)
                     if (parsed && parsed.deviceId) {
-                        // Never attempt to process or decrypt local device's own state from peer listing
-                        if (parsed.deviceId === localDeviceId) {
+                        // Exclude local device from peer listing unless explicitly requested as a baseline fallback
+                        if (parsed.deviceId === localDeviceId && !includeSelf) {
                             continue
                         }
                         try {
                             const decrypted = this.decryptDeviceState(parsed)
                             states.push(decrypted)
                         } catch (e) {
+                            if (parsed.deviceId === localDeviceId) {
+                                console.warn(
+                                    '[tabby-sync-and-backup] Could not decrypt own published state as revision baseline; continuing without it.',
+                                    e
+                                )
+                                continue
+                            }
                             if (e instanceof SyncPasswordMismatchError) {
                                 // If peer is on an older key epoch, peer hasn't synced with new password yet.
                                 // Do NOT abort our own sync cycle. Allow our device to publish its newer state.
@@ -284,14 +293,21 @@ export class SyncService {
                         const text = await fileRes.text()
                         const parsed: SyncDeviceState = JSON.parse(text)
                         if (parsed && parsed.deviceId) {
-                            // Never attempt to process or decrypt local device's own state from peer listing
-                            if (parsed.deviceId === localDeviceId) {
+                            // Exclude local device from peer listing unless explicitly requested as a baseline fallback
+                            if (parsed.deviceId === localDeviceId && !includeSelf) {
                                 continue
                             }
                             try {
                                 const decrypted = this.decryptDeviceState(parsed)
                                 states.push(decrypted)
                             } catch (e) {
+                                if (parsed.deviceId === localDeviceId) {
+                                    console.warn(
+                                        '[tabby-sync-and-backup] Could not decrypt own published state as revision baseline; continuing without it.',
+                                        e
+                                    )
+                                    continue
+                                }
                                 if (e instanceof SyncPasswordMismatchError) {
                                     // If peer is on an older key epoch, peer hasn't synced with new password yet.
                                     // Do NOT abort our own sync cycle. Allow our device to publish its newer state.

@@ -12,13 +12,12 @@ import { registerTranslations } from './i18n'
 export class SyncAndBackupSettingsTabProvider extends SettingsTabProvider {
     id = 'sync-and-backup'
     icon = 'cloud'
-    title = 'Sync & Backup'
+    title = 'SYNC_BACKUP.TAB_TITLE'
     weight = 10
 
     constructor(private translate: TranslateService) {
         super()
         registerTranslations(this.translate)
-        this.title = this.translate.instant('SYNC_BACKUP.TAB_TITLE')
     }
 
     getComponentType(): any {

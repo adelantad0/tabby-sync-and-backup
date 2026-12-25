@@ -9,6 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.3] - 2026-12-25
+
+### Fixed
+- **Localization Breaking Tabby Core Language Packs (Issue #1)**:
+  - Stopped calling `translate.setTranslation()` / touching `translate.langs` at plugin construction time; plugin dictionaries are now merged into already-loaded Tabby language packs (with English fallback for unsupported locales) and re-applied on `onTranslationChange` / `onLangChange` / `onDefaultLangChange`.
+  - Set `SyncAndBackupSettingsTabProvider.title` to the translation key `SYNC_BACKUP.TAB_TITLE` instead of eagerly resolving it in the constructor so the sidebar title updates when switching languages.
+  - Migrated all dictionary placeholders from single-brace `{name}` to ngx-translate double-brace `{{ name }}` syntax across `en`, `ru`, and `zh-CN`, and simplified the component `t()` helper to rely on `TranslateService.instant()` directly.
+  - Extracted remaining hardcoded English UI strings in the settings component into all three translation dictionaries.
+- **Third-Party Plugin Settings Sync Regressions (Issue #2)**:
+  - Registered `syncPluginSettings: false` and `excludedPluginKeys: []` in `SyncAndBackupConfigProvider.defaults.syncAndBackup` so saved values persist across restarts.
+  - Stored `lastPublishedState` in memory on `SyncEngineService` instead of assigning an undeclared `_lastPublishedState` property on `ConfigProxy`, and added optional `includeSelf` fallback in `fetchClusterDeviceStates()` to restore revision lineage from the device's own published snapshot when the in-memory baseline is absent.
+  - Resolved symmetric **Keep local** deadlocks for third-party plugin settings deterministically by `deviceId` and added clear user notifications explaining the automatic tie-break outcome.
+
 ## [0.7.2] - 2026-12-05
 
 ### Fixed
