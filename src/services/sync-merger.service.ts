@@ -68,6 +68,10 @@ export class SyncMergerService {
                 !Array.isArray(value)
             ) {
                 for (const existingKey of Object.keys(existing)) {
+                    // Never overwrite ConfigProxy internal methods (__getValue, __setValue, __getDefault, __cleanup)
+                    if (existingKey.startsWith('__')) continue
+                    const existingVal = existing[existingKey]
+                    if (typeof existingVal === 'function') continue
                     if (!(existingKey in value)) {
                         const subDesc = Object.getOwnPropertyDescriptor(existing, existingKey)
                         if (!subDesc || subDesc.set) {

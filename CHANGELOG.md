@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.7] - 2026-12-26
+
+### Fixed
+- **CRITICAL — `ConfigProxy` Internal Methods Destroyed When Syncing Third-Party Plugins (e.g. `qc` / Quick Commands)**:
+  - `assignConfigProperty()` iterated `Object.keys(existing)` on Tabby `ConfigProxy` instances without skipping internal methods (`__getValue`, `__setValue`, `__getDefault`, `__cleanup`), overwriting them with `undefined` and causing `TypeError: t is not iterable` / blank settings pages in synced plugins.
+  - Now skips `__*` keys and function properties when clearing removed keys from a `ConfigProxy`.
+
 ## [0.7.6] - 2026-12-25
 
 ### Fixed
