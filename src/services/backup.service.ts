@@ -606,14 +606,17 @@ export class BackupService {
             if (provider === 'local') {
                 const syncPath = this.config.store?.syncAndBackup?.localSyncPath
                 if (syncPath) {
-                    const clusterFile = path.join(syncPath, 'sync', 'cluster.json')
-                    if (fs.existsSync(clusterFile)) {
-                        const parsed = JSON.parse(fs.readFileSync(clusterFile, 'utf8'))
-                        if (parsed && parsed.members) {
-                            for (const [id, member] of Object.entries<any>(parsed.members)) {
-                                if (member?.deviceName) {
-                                    nameMap[id] = member.deviceName
+                    const devicesDir = path.join(syncPath, 'sync', 'devices')
+                    if (fs.existsSync(devicesDir)) {
+                        const files = fs.readdirSync(devicesDir).filter(f => f.endsWith('.json') && !f.startsWith('.'))
+                        for (const file of files) {
+                            try {
+                                const parsed = JSON.parse(fs.readFileSync(path.join(devicesDir, file), 'utf8'))
+                                if (parsed?.deviceId && parsed?.deviceName) {
+                                    nameMap[parsed.deviceId] = parsed.deviceName
                                 }
+                            } catch {
+                                // Ignore unreadable device metadata file
                             }
                         }
                     }
@@ -622,18 +625,46 @@ export class BackupService {
                 let baseUrl = (this.config.store?.syncAndBackup?.webdavUrl || '').trim()
                 if (baseUrl) {
                     if (!baseUrl.endsWith('/')) baseUrl += '/'
-                    const targetUrl = `${baseUrl}sync/cluster.json`
-                    const res = await fetch(targetUrl, {
-                        method: 'GET',
-                        headers: this.getWebDAVAuthHeader(),
+                    const devicesUrl = `${baseUrl}sync/devices/`
+                    const authHeader = this.getWebDAVAuthHeader()
+                    const listRes = await fetch(devicesUrl, {
+                        method: 'PROPFIND',
+                        headers: {
+                            ...authHeader,
+                            Depth: '1',
+                            'Content-Type': 'application/xml',
+                        },
                     })
-                    if (res.ok) {
-                        const parsed = JSON.parse(await res.text())
-                        if (parsed && parsed.members) {
-                            for (const [id, member] of Object.entries<any>(parsed.members)) {
-                                if (member?.deviceName) {
-                                    nameMap[id] = member.deviceName
+                    if (listRes.ok || listRes.status === 207) {
+                        const xmlText = await listRes.text()
+                        const hrefRegex = /<(?:[a-zA-Z0-9]+:)?href>([^<]+)<\/(?:[a-zA-Z0-9]+:)?href>/gi
+                        const hrefs = new Set<string>()
+                        let match: RegExpExecArray | null
+                        while ((match = hrefRegex.exec(xmlText)) !== null) {
+                            const rawHref = match[1].trim()
+                            if (rawHref.endsWith('.json') && !rawHref.endsWith('/')) {
+                                hrefs.add(decodeURIComponent(rawHref))
+                            }
+                        }
+                        for (const href of hrefs) {
+                            try {
+                                let fileUrl = href
+                                if (!fileUrl.startsWith('http://') && !fileUrl.startsWith('https://')) {
+                                    const urlObj = new URL(baseUrl)
+                                    fileUrl = `${urlObj.origin}${href.startsWith('/') ? '' : '/'}${href}`
                                 }
+                                const fileRes = await fetch(fileUrl, {
+                                    method: 'GET',
+                                    headers: authHeader,
+                                })
+                                if (fileRes.ok) {
+                                    const parsed = JSON.parse(await fileRes.text())
+                                    if (parsed?.deviceId && parsed?.deviceName) {
+                                        nameMap[parsed.deviceId] = parsed.deviceName
+                                    }
+                                }
+                            } catch {
+                                // Ignore unreadable remote device metadata file
                             }
                         }
                     }

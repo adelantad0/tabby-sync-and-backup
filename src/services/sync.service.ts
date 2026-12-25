@@ -336,89 +336,107 @@ export class SyncService {
     }
 
     /**
-     * Update or register current device in cluster.json
-     */
-    async updateClusterRegistry(target: SyncTargetConfig, member: SyncClusterMember): Promise<SyncClusterRegistry> {
-        await this.ensureSyncStructure(target)
-        let registry: SyncClusterRegistry = {
-            formatVersion: 1,
-            updatedAt: new Date().toISOString(),
-            members: {},
-        }
-
-        const existing = await this.fetchClusterRegistry(target)
-        if (existing && existing.members) {
-            registry = existing
-        }
-
-        const cfg = this.config.store?.syncAndBackup || {}
-        member.isEncrypted = !!cfg.encryptionEnabled && !!cfg.encryptionPassword
-        member.keyEpoch = cfg.keyEpoch || 1
-
-        registry.members[member.deviceId] = member
-        registry.updatedAt = new Date().toISOString()
-
-        const payload = JSON.stringify(registry, null, 2)
-
-        if (target.provider === 'local') {
-            const root = (target.localSyncPath || '').trim()
-            const registryFile = path.join(root, 'sync', 'cluster.json')
-            const tempFile = path.join(root, 'sync', `.cluster.${Date.now()}.tmp`)
-            fs.writeFileSync(tempFile, payload, 'utf8')
-            fs.renameSync(tempFile, registryFile)
-            return registry
-        }
-
-        if (target.provider === 'webdav') {
-            const baseUrl = this.normalizeUrl(target.webdavUrl || '')
-            const targetUrl = `${baseUrl}sync/cluster.json`
-            const authHeader = this.getAuthHeader(target.webdavUsername, target.webdavPassword)
-
-            await fetch(targetUrl, {
-                method: 'PUT',
-                headers: {
-                    ...authHeader,
-                    'Content-Type': 'application/json',
-                },
-                body: payload,
-            })
-            return registry
-        }
-
-        return registry
-    }
-
-    /**
-     * Read cluster.json registry from storage
+     * Read cluster member metadata directly from per-device files in sync/devices/*.json.
+     * Avoids a shared cluster.json file that causes conflict duplicates (e.g. "cluster 2.json",
+     * "cluster(1).json") in cloud-synced folders like iCloud Drive, Dropbox, and OneDrive.
+     * Only reads plaintext top-level metadata fields; never decrypts payloads.
      */
     async fetchClusterRegistry(target: SyncTargetConfig): Promise<SyncClusterRegistry | null> {
+        const members: Record<string, SyncClusterMember> = {}
+        let latestUpdatedAt = ''
+
+        const recordMember = (parsed: any) => {
+            if (!parsed || !parsed.deviceId) return
+            const seenAt = parsed.updatedAt || ''
+            if (seenAt && seenAt > latestUpdatedAt) {
+                latestUpdatedAt = seenAt
+            }
+            const existing = members[parsed.deviceId]
+            if (existing && existing.lastSeenAt && seenAt && existing.lastSeenAt > seenAt) {
+                return
+            }
+            members[parsed.deviceId] = {
+                deviceId: parsed.deviceId,
+                deviceName: parsed.deviceName || parsed.deviceId,
+                platform: parsed.platform || 'unknown',
+                lastSeenAt: seenAt,
+                formatVersion: parsed.formatVersion || 1,
+                isEncrypted: !!parsed.isEncrypted,
+                keyEpoch: parsed.keyEpoch || 1,
+            }
+        }
+
         try {
             if (target.provider === 'local') {
                 const root = (target.localSyncPath || '').trim()
-                const registryFile = path.join(root, 'sync', 'cluster.json')
-                if (!fs.existsSync(registryFile)) return null
-                const content = fs.readFileSync(registryFile, 'utf8')
-                return JSON.parse(content)
-            }
+                if (!root) return null
+                const devicesDir = path.join(root, 'sync', 'devices')
+                if (!fs.existsSync(devicesDir)) return null
 
-            if (target.provider === 'webdav') {
+                const files = fs.readdirSync(devicesDir).filter(f => f.endsWith('.json') && !f.startsWith('.'))
+                for (const file of files) {
+                    try {
+                        const content = fs.readFileSync(path.join(devicesDir, file), 'utf8')
+                        recordMember(JSON.parse(content))
+                    } catch (e) {
+                        console.warn(`[tabby-sync-and-backup] Could not parse device metadata file ${file}:`, e)
+                    }
+                }
+            } else if (target.provider === 'webdav') {
                 const baseUrl = this.normalizeUrl(target.webdavUrl || '')
-                const targetUrl = `${baseUrl}sync/cluster.json`
+                if (!baseUrl) return null
+                const devicesUrl = `${baseUrl}sync/devices/`
                 const authHeader = this.getAuthHeader(target.webdavUsername, target.webdavPassword)
 
-                const res = await fetch(targetUrl, {
-                    method: 'GET',
-                    headers: authHeader,
+                const listRes = await fetch(devicesUrl, {
+                    method: 'PROPFIND',
+                    headers: {
+                        ...authHeader,
+                        Depth: '1',
+                        'Content-Type': 'application/xml',
+                    },
                 })
-                if (res.ok) {
-                    const text = await res.text()
-                    return JSON.parse(text)
+                if (!listRes.ok && listRes.status !== 207) {
+                    return null
                 }
+
+                const xmlText = await listRes.text()
+                const fileHrefs = this.extractJsonFileHrefs(xmlText)
+                for (const href of fileHrefs) {
+                    try {
+                        let fileUrl = href
+                        if (!fileUrl.startsWith('http://') && !fileUrl.startsWith('https://')) {
+                            const urlObj = new URL(baseUrl)
+                            fileUrl = `${urlObj.origin}${href.startsWith('/') ? '' : '/'}${href}`
+                        }
+                        const fileRes = await fetch(fileUrl, {
+                            method: 'GET',
+                            headers: authHeader,
+                        })
+                        if (fileRes.ok) {
+                            recordMember(JSON.parse(await fileRes.text()))
+                        }
+                    } catch (e) {
+                        console.warn(`[tabby-sync-and-backup] Could not read device metadata from ${href}:`, e)
+                    }
+                }
+            } else {
+                return null
             }
         } catch (e) {
-            console.warn('[tabby-sync-and-backup] Could not read cluster registry:', e)
+            console.warn('[tabby-sync-and-backup] Could not read cluster devices:', e)
+            return null
         }
-        return null
+
+        if (Object.keys(members).length === 0) {
+            return null
+        }
+
+        return {
+            formatVersion: 1,
+            updatedAt: latestUpdatedAt || new Date().toISOString(),
+            members,
+        }
     }
 
     /**

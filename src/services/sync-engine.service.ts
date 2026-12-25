@@ -8,7 +8,6 @@ import { registerTranslations } from '../i18n'
 import {
     SyncDeviceState,
     SyncMergeResult,
-    SyncClusterMember,
     SyncPasswordRequiredError,
     SyncPasswordMismatchError,
 } from '../models/sync.model'
@@ -442,16 +441,6 @@ export class SyncEngineService {
 
             // STEP 4: Publish updated state to devices/<deviceId>.json
             await this.syncService.publishDeviceState(target, mergedState)
-
-            // Update cluster.json registry
-            const currentMember: SyncClusterMember = {
-                deviceId: mergedState.deviceId,
-                deviceName: mergedState.deviceName,
-                platform: mergedState.platform,
-                lastSeenAt: new Date().toISOString(),
-                formatVersion: mergedState.formatVersion,
-            }
-            await this.syncService.updateClusterRegistry(target, currentMember)
 
             // Cache published state in memory without polluting Tabby's ConfigProxy
             this.lastPublishedState = JSON.parse(JSON.stringify(mergedState))

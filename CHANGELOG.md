@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.4] - 2026-12-25
+
+### Changed
+- **Eliminated Shared `sync/cluster.json` File**:
+  - Removed all reads and writes to the shared `sync/cluster.json` file (which caused conflict copies like `cluster 2.json` / `cluster(1).json` in iCloud Drive, Dropbox, and OneDrive and broke the device list when renamed).
+  - Cluster devices and backup device names are now derived directly from the plaintext top-level metadata inside per-device `sync/devices/*.json` files without decrypting payloads or modifying/deleting any existing user files or settings.
+
 ## [0.7.3] - 2026-12-25
 
 ### Fixed
