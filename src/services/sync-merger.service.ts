@@ -347,6 +347,7 @@ export class SyncMergerService {
                         rev: prev.rev || 1,
                         baseRev: prev.baseRev || 0,
                         baseHash: prev.baseHash || '',
+                        resolvedRemoteHashes: prev.resolvedRemoteHashes ? [...prev.resolvedRemoteHashes] : undefined,
                         contentHash,
                         updatedAt: prev.updatedAt || new Date().toISOString(),
                         data: clonedData,
@@ -356,6 +357,7 @@ export class SyncMergerService {
                         rev: (prev.rev || 1) + 1,
                         baseRev: prev.rev || 1,
                         baseHash: prev.contentHash || '',
+                        resolvedRemoteHashes: prev.resolvedRemoteHashes ? [...prev.resolvedRemoteHashes] : undefined,
                         contentHash,
                         updatedAt: new Date().toISOString(),
                         data: clonedData,
@@ -734,18 +736,27 @@ export class SyncMergerService {
                         const remoteBase = remoteEntry.baseRev || 0
 
                         // A fast-forward is only safe if the remote change actually descends from our local hash
-                        // (or if this device has already established a shared lineage and baseHash matches).
+                        // (or explicitly recorded our local hash as resolved during conflict resolution).
+                        const remoteAlreadyResolvedLocal =
+                            !!localHash &&
+                            !!remoteEntry.resolvedRemoteHashes?.includes(localHash)
+                        const localAlreadyResolvedRemote =
+                            !!remoteEntry.contentHash &&
+                            !!localEntry?.resolvedRemoteHashes?.includes(remoteEntry.contentHash)
+
                         const remoteDescendsFromLocal =
                             remoteRev > localRev &&
-                            remoteBase >= localRev &&
-                            !!remoteEntry.baseHash &&
-                            remoteEntry.baseHash === localHash
+                            ((remoteBase >= localRev &&
+                                !!remoteEntry.baseHash &&
+                                remoteEntry.baseHash === localHash) ||
+                                remoteAlreadyResolvedLocal)
 
                         const localDescendsFromRemote =
                             localRev > remoteRev &&
-                            localBase >= remoteRev &&
-                            !!localEntry?.baseHash &&
-                            localEntry.baseHash === remoteEntry.contentHash
+                            ((localBase >= remoteRev &&
+                                !!localEntry?.baseHash &&
+                                localEntry.baseHash === remoteEntry.contentHash) ||
+                                localAlreadyResolvedRemote)
 
                         // Both devices may have independently resolved the same conflict with "Keep local",
                         // producing equal revisions where each entry records the other's contentHash as baseHash.

@@ -77,6 +77,8 @@ export interface SyncPluginSettingEntry {
     rev: number
     baseRev: number
     baseHash?: string
+    /** Content hashes of remote versions explicitly superseded (e.g. via Keep local / Adopt remote). */
+    resolvedRemoteHashes?: string[]
     contentHash: string
     updatedAt: string
     data: any

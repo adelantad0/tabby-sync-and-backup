@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.5] - 2026-12-25
+
+### Fixed
+- **Repeated Plugin Settings Conflicts After Local Changes or Restart**:
+  - Added `resolvedRemoteHashes` (capped at the 20 most recent hashes inside `sync/devices/<deviceId>.json`, with zero changes to `config.yaml`) so remote versions explicitly superseded via **Keep local** or **Adopt remote** remain recognized even after subsequent local edits overwrite `baseHash`.
+
 ## [0.7.4] - 2026-12-25
 
 ### Changed

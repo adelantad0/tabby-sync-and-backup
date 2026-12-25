@@ -390,6 +390,12 @@ export class SyncEngineService {
                                 localEntry.rev = newRev
                                 localEntry.baseRev = remoteRev
                                 localEntry.baseHash = conflict.remoteEntry.contentHash
+                                const prevResolved = Array.isArray(localEntry.resolvedRemoteHashes) ? localEntry.resolvedRemoteHashes : []
+                                if (conflict.remoteEntry.contentHash) {
+                                    localEntry.resolvedRemoteHashes = Array.from(
+                                        new Set([...prevResolved, conflict.remoteEntry.contentHash])
+                                    ).slice(-20)
+                                }
                                 localEntry.updatedAt = new Date().toISOString()
                             }
                             this.notifications.notice(
@@ -403,13 +409,22 @@ export class SyncEngineService {
                             )
                             this.syncMerger.applyPluginSettingToConfigStore(conflict.pluginKey, conflict.remoteEntry.data)
                             if (!mergedState.pluginSettings) mergedState.pluginSettings = {}
-                            const localRev = mergedState.pluginSettings[conflict.pluginKey]?.rev || 1
+                            const prevLocalEntry = mergedState.pluginSettings[conflict.pluginKey]
+                            const localRev = prevLocalEntry?.rev || 1
                             const remoteRev = conflict.remoteEntry.rev || 1
                             const newRev = Math.max(localRev, remoteRev) + 1
+                            const mergedResolved = new Set<string>([
+                                ...(Array.isArray(prevLocalEntry?.resolvedRemoteHashes) ? prevLocalEntry.resolvedRemoteHashes : []),
+                                ...(Array.isArray(conflict.remoteEntry.resolvedRemoteHashes) ? conflict.remoteEntry.resolvedRemoteHashes : []),
+                            ])
+                            if (prevLocalEntry?.contentHash) {
+                                mergedResolved.add(prevLocalEntry.contentHash)
+                            }
                             mergedState.pluginSettings[conflict.pluginKey] = {
                                 ...conflict.remoteEntry,
                                 rev: newRev,
                                 baseRev: remoteRev,
+                                resolvedRemoteHashes: Array.from(mergedResolved).slice(-20),
                                 updatedAt: new Date().toISOString(),
                             }
                             await this.config.save()
