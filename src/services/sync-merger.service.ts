@@ -748,30 +748,25 @@ export class SyncMergerService {
                             !!remoteEntry.contentHash &&
                             !!localEntry?.resolvedRemoteHashes?.includes(remoteEntry.contentHash)
 
-                        const remoteDescendsFromLocal =
-                            remoteRev > localRev &&
-                            remoteBase >= localRev &&
-                            !!remoteEntry.baseHash &&
-                            remoteEntry.baseHash === localHash
-
-                        const localDescendsFromRemote =
-                            localRev > remoteRev &&
-                            localBase >= remoteRev &&
-                            !!localEntry?.baseHash &&
-                            localEntry.baseHash === remoteEntry.contentHash
-
                         // Both devices may have independently resolved the same conflict with "Keep local",
                         // producing either equal symmetric baseHash entries or mutually resolved hashes.
                         // Break that deadlock deterministically by deviceId so both converge without looping.
                         const symmetricKeepLocal =
                             (localAlreadyResolvedRemote && remoteAlreadyResolvedLocal) ||
-                            (localRev === remoteRev &&
-                                localRev > 1 &&
-                                localBase === remoteBase &&
-                                !!localEntry?.baseHash &&
+                            (!!localEntry?.baseHash &&
                                 !!remoteEntry.baseHash &&
                                 localEntry.baseHash === remoteEntry.contentHash &&
                                 remoteEntry.baseHash === localHash)
+
+                        // A fast-forward is safe whenever one side's parent (baseHash) is exactly the other side's
+                        // current contentHash — content lineage is stronger than potentially skewed revision counters.
+                        const remoteDescendsFromLocal =
+                            !!remoteEntry.baseHash &&
+                            remoteEntry.baseHash === localHash
+
+                        const localDescendsFromRemote =
+                            !!localEntry?.baseHash &&
+                            localEntry.baseHash === remoteEntry.contentHash
 
                         const convergeRev = Math.max(localRev, remoteRev) + 1
 
@@ -836,15 +831,22 @@ export class SyncMergerService {
                                 localEntry.baseRev = Math.max(localEntry.baseRev || 0, remoteRev)
                             }
                         } else if (remoteDescendsFromLocal) {
-                            // Fast-forward: remote is strictly newer ancestor
+                            // Fast-forward: remote edited our exact current content
                             console.log(
-                                `[tabby-sync-and-backup] Remote plugin settings "${pluginKey}" from "${peerState.deviceName || peerState.deviceId}" are newer (rev ${remoteRev} > ${localRev}). Updating local.`
+                                `[tabby-sync-and-backup] Remote plugin settings "${pluginKey}" from "${peerState.deviceName || peerState.deviceId}" descend from local content (rev ${remoteRev} vs local ${localRev} -> ${convergeRev}). Updating local.`
                             )
                             this.applyPluginSettingToConfigStore(pluginKey, remoteEntry.data)
-                            mergedState.pluginSettings[pluginKey] = { ...remoteEntry }
+                            mergedState.pluginSettings[pluginKey] = {
+                                ...remoteEntry,
+                                rev: Math.max(remoteRev, localRev + 1),
+                            }
                             result.pluginSettingsUpdated++
                         } else if (localDescendsFromRemote) {
-                            // Local is strictly newer ancestor, keep local
+                            // Local edited remote's exact current content, keep local and advance rev so peer fast-forwards
+                            if (localEntry) {
+                                localEntry.rev = Math.max(localRev, remoteRev + 1)
+                                localEntry.baseRev = Math.max(localEntry.baseRev || 0, remoteRev)
+                            }
                         } else {
                             // Concurrent conflict or independent first-sync histories: ask user instead of overwriting!
                             console.warn(

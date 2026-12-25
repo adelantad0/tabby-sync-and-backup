@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.8] - 2026-12-26
+
+### Fixed
+- **False Plugin Settings Conflict When Editing After Skewed Revision Numbers**:
+  - Made content lineage (`baseHash === peer.contentHash`) take precedence over revision counter comparisons when determining fast-forward vs. conflict for third-party plugin settings.
+  - Editing a synced plugin on one device while another device holds the exact parent content at a higher `rev` now keeps/fast-forwards cleanly and advances `rev` above both sides instead of showing a spurious conflict dialog.
+
 ## [0.7.7] - 2026-12-26
 
 ### Fixed
